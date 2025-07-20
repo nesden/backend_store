@@ -2,6 +2,7 @@ package com.example.security.controller;
 
 import com.example.security.model.CustomUser;
 import com.example.security.model.Item;
+import com.example.security.model.Order;
 import com.example.security.model.OrderItem;
 import com.example.security.service.ItemService;
 import com.example.security.utils.JwtUtil;
@@ -74,6 +75,23 @@ public class ItemController {
     }
 
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    @DeleteMapping("/favorites/{itemId}")
+    public ResponseEntity<String> removeFromFavorites(@RequestHeader(value = "Authorization") String token, @PathVariable int itemId) {
+        try {
+            String jwtToken = token.substring(7);
+            String username = jwtUtil.extractUsername(jwtToken);
+            String result = itemService.removeFromFavorites(username, itemId);
+            if (result.contains("successfully")) {
+                return new ResponseEntity<>(result, HttpStatus.OK);
+            }
+            return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
+        } catch (Exception e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     @GetMapping("/favorites")
     public ResponseEntity<List<Item>> findAllFavorites(@RequestHeader(value = "Authorization") String token) {
         try {
@@ -124,6 +142,32 @@ public class ItemController {
                 return new ResponseEntity<>(result, HttpStatus.OK);
             }
             return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
+
+        } catch (Exception e) {
+            return new ResponseEntity(e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    @GetMapping("/orders")
+    public ResponseEntity<List<Order>> getAllOrdersByUser(@RequestHeader(value = "Authorization") String token) {
+        try {
+            String jwtToken = token.substring(7);
+            String username = jwtUtil.extractUsername(jwtToken);
+            return new ResponseEntity<>(itemService.getAllOrdersByUser(username), HttpStatus.OK);
+
+        } catch (Exception e) {
+            return new ResponseEntity(e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/orders/all")
+    public ResponseEntity<List<Order>> getAllOrders(@RequestHeader(value = "Authorization") String token) {
+        try {
+//            String jwtToken = token.substring(7);
+//            String username = jwtUtil.extractUsername(jwtToken);
+            return new ResponseEntity<>(itemService.getAllOrders(), HttpStatus.OK);
 
         } catch (Exception e) {
             return new ResponseEntity(e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);

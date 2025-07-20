@@ -18,7 +18,7 @@ public class OrderMapper implements RowMapper<Order> {
         order.setUserUsername(rs.getString("user_username"));
         order.setOrderDate(rs.getDate("order_date").toLocalDate());
         order.setAddress(rs.getString("order_shipping_address"));
-        order.setStatus(OrderStatus.valueOf(rs.getString("status")));
+        order.setStatus(OrderStatus.valueOf(rs.getString("order_status")));
         order.setFullPrice(rs.getInt("full_price"));
         return order;
     }

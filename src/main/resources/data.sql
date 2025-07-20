@@ -12,7 +12,7 @@ CREATE TABLE users (
 );
 
 INSERT INTO users (first_name, last_name, email, phone, address, username, password, role) VALUES
-('Miki', 'Gabay', 'mikigabay@gmail.com', '0585236376', '45 Ben Eliezer St', 'mikigabay', '$2a$10$24P9JHWZJm8yRsJRpP4a.e11OvU9ynMvz6XAKJOrxl8Nhph7mojJ2', 'USER'),
+('Miki', 'Gabay', 'mikigabay@gmail.com', '0585236376', '45 Ben Eliezer St', 'mikigabay', '$2a$10$24P9JHWZJm8yRsJRpP4a.e11OvU9ynMvz6XAKJOrxl8Nhph7mojJ2', 'USER'), -- pass MikiG@23
 ('nes', 'denon', 'nesdenon@gmail.com', '0584466637', '127 nofHarim St', 'nesden', '$2a$10$K78Qy75RrDNQcAolPojuM.sI.otXpP23xhZYJ7p2fXrIMoI.k2ehO', 'ADMIN');-- pass Amitay@27
 
 
@@ -26,7 +26,9 @@ CREATE TABLE items (-- the list of items in the shop
 );
 
 INSERT INTO items (name,image, price,amount) VALUES
-('goku image','https://i.pinimg.com/736x/f1/50/68/f1506824eb8b77d75d3ae98c2557f617.jpg',30,3);
+('goku poster','https://i.pinimg.com/736x/f1/50/68/f1506824eb8b77d75d3ae98c2557f617.jpg',30,3),
+('basketball','https://upload.wikimedia.org/wikipedia/commons/7/7a/Basketball.png',20,10);
+
 
 
 CREATE TABLE favorite_to_users (
@@ -59,8 +61,7 @@ CREATE TABLE orders (
     order_status VARCHAR(255) DEFAULT 'TEMP',
     full_price INT NOT NULL,
     PRIMARY KEY (id),
-    FOREIGN KEY(user_username) REFERENCES users(username),
-    FOREIGN KEY(order_shipping_address) REFERENCES users(address)
+    FOREIGN KEY(user_username) REFERENCES users(username)
 );
 
 CREATE TABLE order_items (-- list of items in each order

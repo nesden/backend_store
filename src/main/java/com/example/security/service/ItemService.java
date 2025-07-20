@@ -34,7 +34,11 @@ public class ItemService {
     }
 
     public String addToFavorites(String username, int itemId) {
-        return (itemRepository.addToFavorites(username, itemId));
+        return itemRepository.addToFavorites(username, itemId);
+    }
+
+    public String removeFromFavorites(String username, int itemId) {
+        return itemRepository.removeFromFavorites(username, itemId);
     }
 
     public List<OrderItem> addItemsToOrder(int itemId, String username) {
@@ -48,7 +52,7 @@ public class ItemService {
 
     public String purchase(String username) {
 
-            return itemRepository.purchase(username);
+        return itemRepository.purchase(username);
 
     }
 

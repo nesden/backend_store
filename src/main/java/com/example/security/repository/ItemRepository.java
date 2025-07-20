@@ -12,8 +12,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 @Repository
 public class ItemRepository {
@@ -55,19 +58,46 @@ public class ItemRepository {
         return "was added to favorites successfully";
     }
 
+    public String removeFromFavorites(String username, int itemId) {
+        //will happen when remove from favorites is pressed
+        String sql = String.format("DELETE FROM %s WHERE user_username=? AND item_id=?", FAVORITE_TABLE);
+        jdbcTemplate.update(sql, username, itemId);
+        return "was removed from favorites successfully";
+    }
+
+
     public List<Item> findAllFavorites(String username) {
-        String sql = String.format("SELECT * FROM %s WHERE user_username=?", FAVORITE_TABLE);
+
+        String sql = String.format("""
+                SELECT i.*
+                FROM %s f
+                JOIN %s i ON f.item_id = i.id
+                WHERE f.user_username = ?
+                """, FAVORITE_TABLE, ITEMS_TABLE);
         return jdbcTemplate.query(sql, new ItemMapper(), username);
     }
 
     public List<OrderItem> addItemsToOrder(int itemId, String username) {
         String userFinder = String.format("SELECT * FROM %s WHERE username=? ", USERS_TABLE);
         CustomUser user = jdbcTemplate.queryForObject(userFinder, new UserMapper(), username);
+// [SELECT * FROM items WHERE item_id=? ]
+
+        String itemFinder = String.format("SELECT * FROM %s WHERE id=? ", ITEMS_TABLE);
+//        System.out.println(itemFinder);
+//        System.out.println("ITEMS_TABLE = " + ITEMS_TABLE);
+//        System.out.println("itemId = " + itemId);
+//        System.out.println("SQL = " + itemFinder);
+//
+//        try {
+//            Item item = jdbcTemplate.queryForObject(itemFinder, new ItemMapper(), itemId);
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//        }
 
 
-        String itemFinder = String.format("SELECT * FROM %s WHERE item_id=? ", ITEMS_TABLE);
         Item item = jdbcTemplate.queryForObject(itemFinder, new ItemMapper(), itemId);
 //        String username = user.getUsername();
+        System.out.println(item);
         lowerAmountHelper(itemId);
         String sqlTestNew = String.format("SELECT COUNT(*) FROM %s WHERE user_username = ? AND order_status = 'TEMP' ", ORDER_TABLE);
         Integer count = jdbcTemplate.queryForObject(sqlTestNew, Integer.class, username);// checks if theres an open order already
@@ -75,44 +105,83 @@ public class ItemRepository {
         int itemPrice = item.getPrice();
         if (count < 1) {// there isnt an open order
             Integer newOrderId = lastOrderByUserHelper(username);
-            String sql = String.format("INSERT INTO %s (order_id,user_username,order_date,order_shipping_address)" +
-                    "VALUES()", ORDER_TABLE);// new order
-            jdbcTemplate.queryForObject(sql, Integer.class, newOrderId, username, LocalDate.now(), user.getAddress());
+            String sql = String.format("INSERT INTO %s (order_id,user_username,order_date,order_shipping_address,order_status,full_price)" +
+                    "VALUES(?,?,?,?,'TEMP',?)", ORDER_TABLE);// new order
+            jdbcTemplate.update(sql, newOrderId, username, LocalDate.now(), user.getAddress(), itemPrice);
 
             String findNewOrderNumber = String.format("SELECT MAX(id) FROM %s", ORDER_TABLE);// id of the order we just made
             Integer newOrderNumber = jdbcTemplate.queryForObject(findNewOrderNumber, Integer.class);
 
             String orderItems = String.format("INSERT INTO %s (order_id,item_id,amount,price)" +
                     "VALUES(?,?,?,?)", ORDER_ITEMS_TABLE);// the first item in the new order
-            return jdbcTemplate.query(orderItems, new OrderItemsMapper(), newOrderNumber, itemId, 1, itemPrice);
-
+            jdbcTemplate.update(orderItems, newOrderNumber, itemId, 1, itemPrice);//new OrderItemsMapper()
+            String ret = String.format("SELECT * FROM %s WHERE order_id = ?", ORDER_ITEMS_TABLE);
+            return jdbcTemplate.query(ret, new OrderItemsMapper(), newOrderNumber);
 
         }
-        String checkInTempOrder = String.format("SELECT EXISTS (SELECT 1 FROM %s WHERE user_username = ? AND item_id = ? AND order_status ='TEMP')", ORDER_TABLE);
+        String checkInTempOrder = String.format("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM %s oi
+                    JOIN %s o ON o.id=oi.order_id
+                    WHERE o.user_username = ? AND oi.item_id = ? AND o.order_status = 'TEMP'
+                )
+                """, ORDER_ITEMS_TABLE, ORDER_TABLE);
         Boolean isInTempOrder = jdbcTemplate.queryForObject(checkInTempOrder, Boolean.class, username, itemId);
         if (Boolean.TRUE.equals(isInTempOrder)) {// item is in the TEMP order
 
-            String amountFinder = String.format("SELECT amount FROM %s WHERE item_id=? AND order_status ='TEMP' AND user_username=? ", ORDER_TABLE);
-            int amount = jdbcTemplate.queryForObject(amountFinder, Integer.class, itemId, username);
-            String orderIdFinder = String.format("SELECT id FROM %s WHERE user_username=? order_status ='TEMP'", ORDER_TABLE);// finds the id of the temp order
+
+//            String amountFinder = String.format("""
+//                    SELECT amount
+//                    FROM %s o
+//                    JOIN %s oi on o.id=oi.order_id
+//                    WHERE oi.item_id = ? AND o.user_username = ? AND o.order_status = 'TEMP'
+//                    """, ORDER_TABLE, ORDER_ITEMS_TABLE);
+//            int amount = jdbcTemplate.queryForObject(amountFinder, Integer.class, itemId, username);
+
+//            String orderIdFinder = String.format("""
+//                    SELECT DISTINCT o.id
+//                    FROM %s o
+//                    JOIN %s oi on o.id=oi.order_id
+//                    WHERE o.user_username = ? AND o.order_status = 'TEMP'
+//                    """, ORDER_TABLE, ORDER_ITEMS_TABLE);
+            String orderIdFinder = String.format("""
+                    SELECT id
+                    FROM %s
+                    WHERE user_username = ? AND order_status = 'TEMP'
+                    """, ORDER_TABLE);
             int orderId = jdbcTemplate.queryForObject(orderIdFinder, Integer.class, username);
+            String orderItems = String.format("""
+                        UPDATE %s oi
+                        SET amount = amount + 1
+                        WHERE order_id IN (
+                            SELECT id FROM %s o
+                            WHERE order_status = 'TEMP' AND user_username = ?
+                        )
+                        AND item_id = ?
+                    """, ORDER_ITEMS_TABLE, ORDER_TABLE);
 
-
-            String orderItems = String.format("UPDATE %s SET amount = ? WHERE order_id = ? AND item_id = ?)", ORDER_ITEMS_TABLE);
-            jdbcTemplate.update(orderItems, amount + 1, orderId, itemId);
+            jdbcTemplate.update(orderItems, username, itemId);
             int fullCartPrice = calculatePrice(username, orderId);
-            String fullPriceUpdate = String.format("UPDATE %s SET full_price = ? WHERE id = ? )", ORDER_TABLE);
+
+            String fullPriceUpdate = String.format("UPDATE %s SET full_price = ? WHERE id = ?", ORDER_TABLE);
             jdbcTemplate.update(fullPriceUpdate, fullCartPrice, orderId);
             String ret = String.format("SELECT * FROM %s WHERE order_id = ?", ORDER_ITEMS_TABLE);
             return jdbcTemplate.query(ret, new OrderItemsMapper(), orderId);
+
+
         } else {// item isnt in TEMP order
-            String orderIdFinder = String.format("SELECT id FROM %s WHERE user_username=? order_status ='TEMP'", ORDER_TABLE);// finds the id of the temp order
+
+            String orderIdFinder = String.format("SELECT id FROM %s WHERE user_username=? AND order_status ='TEMP'", ORDER_TABLE);    // finds the id of the temp order
             int orderId = jdbcTemplate.queryForObject(orderIdFinder, Integer.class, username);
+
             String orderItems = String.format("INSERT INTO %s (order_id,item_id,amount,price)" +
                     "VALUES(?,?,1,? )", ORDER_ITEMS_TABLE);
-            List<OrderItem> ret = jdbcTemplate.query(orderItems, new OrderItemsMapper(), orderId, itemId, itemPrice);
+            jdbcTemplate.update(orderItems, orderId, itemId, itemPrice);
+            String retSql = String.format("SELECT * FROM %s WHERE order_id = ?", ORDER_ITEMS_TABLE);
+            List<OrderItem> ret = jdbcTemplate.query(retSql, new OrderItemsMapper(), orderId);
             int fullCartPrice = calculatePrice(username, orderId);
-            String fullPriceUpdate = String.format("UPDATE %s SET full_price = ? WHERE id = ? )", ORDER_TABLE);
+            String fullPriceUpdate = String.format("UPDATE %s SET full_price = ? WHERE id = ? ", ORDER_TABLE);
             jdbcTemplate.update(fullPriceUpdate, fullCartPrice, orderId);
             return ret;
         }
@@ -130,62 +199,74 @@ public class ItemRepository {
 //        String sql = String.format("SELECT SUM(oi.price * oi.amount) FROM %s oi JOIN %s o ON oi.order_id = o.id WHERE o.user_username = ?", ORDER_ITEMS_TABLE, ORDER_TABLE);
         Integer totalPrice = jdbcTemplate.queryForObject(sql, Integer.class, username, orderId);
         totalPrice = totalPrice != null ? totalPrice : 0;
-
         return totalPrice;
     }
 
-    public List<OrderItem> removeFromCart(int itemId, String username) {// wil alwqays be on the temp order since the button of removing will be only on the temp order
+    public List<OrderItem> removeFromCart(int itemId, String username) {
 
-        String itemFinder = String.format("SELECT * FROM %s WHERE item_id=? ", ITEMS_TABLE);
-        Item item = jdbcTemplate.queryForObject(itemFinder, new ItemMapper(), itemId);
 
-//
-//        String amountSqlTest = String.format("""
-//                    SELECT oi.amount
-//                    FROM %s oi
-//                    JOIN %s o ON oi.order_id = o.id
-//                    WHERE o.user_username = ? AND oi.item_id = ? AND o.order_status = 'TEMP'
-//                """, ORDER_ITEMS_TABLE, ORDER_TABLE);
-//
-//        Integer amountTest = jdbcTemplate.queryForObject(amountSqlTest, Integer.class, username, itemId);
-//        if (amountTest <= 0) {//wont let this happen since the button wont be accessible while amount <=0
-////if there isnt any left
-//            return jdbcTemplate.query(sql, new OrderItemsMapper(), username);
-//
-        /// if the amount becomes 0 after removing an item. the item will leave the cart . leaving no way to lower its amount
-//
-//        }
         String sqlLower = String.format("""
-                    UPDATE %s oi
-                    JOIN %s o ON oi.order_id = o.id
-                    SET oi.amount = oi.amount - 1
-                    WHERE oi.item_id = ?
-                      AND o.user_username = ?
-                      AND o.order_status = 'TEMP'
-                      AND oi.amount > 0
+                    UPDATE %s
+                    SET amount = amount - 1
+                    WHERE item_id = ?
+                      AND amount > 0
+                      AND order_id IN (
+                          SELECT id FROM %s
+                          WHERE user_username = ?
+                            AND order_status = 'TEMP'
+                      )
                 """, ORDER_ITEMS_TABLE, ORDER_TABLE);
+
         // lower the item count in the cart of the user
         jdbcTemplate.update(sqlLower, itemId, username);
         raiseAmountHelper(itemId);//removing from cart will raise the amount in the shop
         String sqlIdFinder = String.format("SELECT id FROM %s WHERE user_username=? AND order_status = 'TEMP' ", ORDER_TABLE);
         int id = jdbcTemplate.queryForObject(sqlIdFinder, Integer.class, username);
         int price = calculatePrice(username, id);
+        String sqlDelete = String.format("""
+                    DELETE FROM %s
+                    WHERE item_id = ?
+                      AND order_id = ?
+                      AND amount <= 0
+                """, ORDER_ITEMS_TABLE);
+        jdbcTemplate.update(sqlDelete, itemId, id);
         String sqlPrice = String.format("UPDATE %s SET full_price=?  WHERE id=? ", ORDER_TABLE);
-        jdbcTemplate.queryForObject(sqlPrice, Integer.class, price, id);
+        jdbcTemplate.update(sqlPrice, price, id);
 
         String sql = String.format("SELECT * FROM %s WHERE order_id=? ", ORDER_ITEMS_TABLE);
-        return jdbcTemplate.query(sql, new OrderItemsMapper(), id);
+        List<OrderItem> ret = jdbcTemplate.query(sql, new OrderItemsMapper(), id);
+
+
+        String sqlCount = String.format("SELECT COUNT(*) FROM %s WHERE order_id = ?", ORDER_ITEMS_TABLE);
+        Integer count = jdbcTemplate.queryForObject(sqlCount, Integer.class, id);//checking to see if the order is empty after the item was removed
+        if (count< 1) {
+            String sqlDeleteOrder = String.format("DELETE FROM %s WHERE id = ?", ORDER_TABLE);
+            jdbcTemplate.update(sqlDeleteOrder, id);
+        }
+        return ret;
     }
 
 
     public String purchase(String username) {
-        String purchaseSql = String.format("UPDATE %s SET order_status='CLOSED' WHERE user_username = ?", ORDER_TABLE);
+        String userFinder = String.format("SELECT * FROM %s WHERE username=? ", USERS_TABLE);
+        CustomUser user = jdbcTemplate.queryForObject(userFinder, new UserMapper(), username);
+        String sqlAddress = String.format("UPDATE %s SET order_shipping_address=?  WHERE order_status='TEMP' AND user_username = ?  ", ORDER_TABLE);
+        jdbcTemplate.update(sqlAddress, user.getAddress(), username);
+        // making sure the address of the order goes to the user
+        String tempCheck = String.format("SELECT COUNT(*) FROM %s WHERE user_username = ? AND order_status = 'TEMP' ", ORDER_TABLE);
+        Integer count = jdbcTemplate.queryForObject(tempCheck, Integer.class, username);// checks if theres an open order already
+
+        Boolean temp = count > 0;
+        String purchaseSql = String.format("UPDATE %s SET order_status='CLOSE' WHERE user_username = ?", ORDER_TABLE);
         jdbcTemplate.update(purchaseSql, username);
-        return "order was purchased successfully";
+        if (temp) {
+            return "order was purchased successfully";
+        }
+        return "there weren't any open orders for this user";
     }
 
     public List<Order> getAllOrdersByUser(String username) {
-        String sql = String.format("SELECT * FROM  %s WHERE user_username = ?", ORDER_TABLE);
+        String sql = String.format("SELECT * FROM %s WHERE user_username = ?", ORDER_TABLE);
         return jdbcTemplate.query(sql, new OrderMapper(), username);
     }
 
@@ -197,9 +278,13 @@ public class ItemRepository {
 
 
     public Integer lastOrderByUserHelper(String username) {// finds the last orderid the user made
-        String findOrderNumber = String.format("SELECT MAX(order_id) FROM %s WHERE user_username= ?", ORDER_TABLE); // the last order this user made
-        Integer lastOrderId = jdbcTemplate.queryForObject(findOrderNumber, Integer.class, username);
-        return lastOrderId + 1; // will be the what the new order id should be
+        try {
+            String findOrderNumber = String.format("SELECT MAX(order_id) FROM %s WHERE user_username= ?", ORDER_TABLE); // the last order this user made
+            Integer lastOrderId = jdbcTemplate.queryForObject(findOrderNumber, Integer.class, username);
+            return lastOrderId + 1;
+        } catch (Exception e) {
+            return 1;
+        }
     }
 
 //    public List<Order> setOrderItemsInOrdersHelper(String username) { // is written wrong and i dont use it
@@ -228,5 +313,16 @@ public class ItemRepository {
         //will happen everytime the remove from cart will happen
         String sql = String.format("UPDATE %s SET amount = amount-1 WHERE id = ?", ITEMS_TABLE);
         jdbcTemplate.update(sql, itemId);
+    }
+
+    public void printTablesHelper(String username) {
+        String sql = String.format("""
+                SELECT *
+                FROM %s o
+                JOIN %s oi ON o.id = oi.order_id
+                WHERE o.user_username = ? AND o.order_status = 'TEMP'
+                """, ORDER_TABLE, ORDER_ITEMS_TABLE);
+        List<Map<String, Object>> results = jdbcTemplate.queryForList(sql, username);
+        System.out.println(results);
     }
 }
