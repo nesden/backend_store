@@ -27,7 +27,10 @@ CREATE TABLE items (-- the list of items in the shop
 
 INSERT INTO items (name,image, price,amount) VALUES
 ('goku poster','https://i.pinimg.com/736x/f1/50/68/f1506824eb8b77d75d3ae98c2557f617.jpg',30,3),
-('basketball','https://upload.wikimedia.org/wikipedia/commons/7/7a/Basketball.png',20,10);
+('basketball','https://upload.wikimedia.org/wikipedia/commons/7/7a/Basketball.png',20,10),
+('al capone rubber duck','https://d3m9l0v76dty0.cloudfront.net/system/photos/10977880/large/5a506c95f6b1221ea4b9a8285a79bd77.jpg',10,14),
+('spiked bat','https://www.swordsknivesanddaggers.com/images/products/sorted/9/926795__16881_medium.jpg',70,46);
+
 
 
 
@@ -40,18 +43,7 @@ CREATE TABLE favorite_to_users (
     FOREIGN KEY(user_username) REFERENCES users(username)
 );
 
---CREATE TABLE cart (-- needs to go
---    id INT AUTO_INCREMENT,
---    item_id INT NOT NULL,
---    amount INT NOT NULL,
---    user_username VARCHAR(255) NOT NULL,
---    price INT NOT NULL;
---    PRIMARY KEY (id),
---    FOREIGN KEY(item_id) REFERENCES items(id),
---    FOREIGN KEY(user_username) REFERENCES users(username)
---);
 
---cart info will insert to both order and order items
 CREATE TABLE orders (
     id INT AUTO_INCREMENT,
     order_id INT ,-- will be for each user

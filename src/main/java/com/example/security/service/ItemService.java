@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class ItemService {
@@ -63,6 +64,8 @@ public class ItemService {
     public List<Order> getAllOrders() {
         return itemRepository.getAllOrders();
     }
-
+    public List<Map<String, Object>> getItemsForOrder(int orderId){
+        return itemRepository.getItemsForOrder(orderId);
+    }
 
 }

@@ -80,23 +80,11 @@ public class ItemRepository {
     public List<OrderItem> addItemsToOrder(int itemId, String username) {
         String userFinder = String.format("SELECT * FROM %s WHERE username=? ", USERS_TABLE);
         CustomUser user = jdbcTemplate.queryForObject(userFinder, new UserMapper(), username);
-// [SELECT * FROM items WHERE item_id=? ]
 
         String itemFinder = String.format("SELECT * FROM %s WHERE id=? ", ITEMS_TABLE);
-//        System.out.println(itemFinder);
-//        System.out.println("ITEMS_TABLE = " + ITEMS_TABLE);
-//        System.out.println("itemId = " + itemId);
-//        System.out.println("SQL = " + itemFinder);
-//
-//        try {
-//            Item item = jdbcTemplate.queryForObject(itemFinder, new ItemMapper(), itemId);
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//        }
-
 
         Item item = jdbcTemplate.queryForObject(itemFinder, new ItemMapper(), itemId);
-//        String username = user.getUsername();
+
         System.out.println(item);
         lowerAmountHelper(itemId);
         String sqlTestNew = String.format("SELECT COUNT(*) FROM %s WHERE user_username = ? AND order_status = 'TEMP' ", ORDER_TABLE);
@@ -129,22 +117,6 @@ public class ItemRepository {
                 """, ORDER_ITEMS_TABLE, ORDER_TABLE);
         Boolean isInTempOrder = jdbcTemplate.queryForObject(checkInTempOrder, Boolean.class, username, itemId);
         if (Boolean.TRUE.equals(isInTempOrder)) {// item is in the TEMP order
-
-
-//            String amountFinder = String.format("""
-//                    SELECT amount
-//                    FROM %s o
-//                    JOIN %s oi on o.id=oi.order_id
-//                    WHERE oi.item_id = ? AND o.user_username = ? AND o.order_status = 'TEMP'
-//                    """, ORDER_TABLE, ORDER_ITEMS_TABLE);
-//            int amount = jdbcTemplate.queryForObject(amountFinder, Integer.class, itemId, username);
-
-//            String orderIdFinder = String.format("""
-//                    SELECT DISTINCT o.id
-//                    FROM %s o
-//                    JOIN %s oi on o.id=oi.order_id
-//                    WHERE o.user_username = ? AND o.order_status = 'TEMP'
-//                    """, ORDER_TABLE, ORDER_ITEMS_TABLE);
             String orderIdFinder = String.format("""
                     SELECT id
                     FROM %s
@@ -287,20 +259,17 @@ public class ItemRepository {
         }
     }
 
-//    public List<Order> setOrderItemsInOrdersHelper(String username) { // is written wrong and i dont use it
-//        List<Order> orders = jdbcTemplate.query(String.format(
-//                "SELECT * FROM %s WHERE user_username = ?", ORDER_TABLE), new OrderMapper(), username);
-//
-//        for (Order order : orders) {
-//            List<OrderItem> items = jdbcTemplate.query(String.format(
-//                            "SELECT item_id, amount, price FROM %s WHERE username = ?", ORDER_ITEMS_TABLE),
-//                    new OrderItemsMapper(),
-//                    order.getOrderId()
-//            );
-//            order.setItems(items); // Set manually
-//        }
-//        return orders;
-//    }
+//    public List<OrderItem> getItemsForOrder(int orderId) {
+public List<Map<String, Object>> getItemsForOrder(int orderId) {
+        String sql = String.format("SELECT i.id, i.name, i.image, oi.amount, oi.price" +
+                " FROM %s oi" +
+                " JOIN %s i ON i.id = oi.item_id" +
+                " WHERE oi.order_id = ?" , ORDER_ITEMS_TABLE,ITEMS_TABLE);
+        return jdbcTemplate.queryForList(sql, orderId);
+    }
+//        String sql = String.format("SELECT * FROM %s WHERE order_id = ?", ORDER_ITEMS_TABLE);
+//        return jdbcTemplate.query(sql, new OrderItemsMapper(), orderId);
+
 
 
     public void raiseAmountHelper(int itemId) {// in shop
@@ -315,14 +284,14 @@ public class ItemRepository {
         jdbcTemplate.update(sql, itemId);
     }
 
-    public void printTablesHelper(String username) {
-        String sql = String.format("""
-                SELECT *
-                FROM %s o
-                JOIN %s oi ON o.id = oi.order_id
-                WHERE o.user_username = ? AND o.order_status = 'TEMP'
-                """, ORDER_TABLE, ORDER_ITEMS_TABLE);
-        List<Map<String, Object>> results = jdbcTemplate.queryForList(sql, username);
-        System.out.println(results);
-    }
+//    public void printTablesHelper(String username) {
+//        String sql = String.format("""
+//                SELECT *
+//                FROM %s o
+//                JOIN %s oi ON o.id = oi.order_id
+//                WHERE o.user_username = ? AND o.order_status = 'TEMP'
+//                """, ORDER_TABLE, ORDER_ITEMS_TABLE);
+//        List<Map<String, Object>> results = jdbcTemplate.queryForList(sql, username);
+//        System.out.println(results);
+//    }
 }

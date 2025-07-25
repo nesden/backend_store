@@ -18,7 +18,7 @@ public class Order {
     private OrderStatus status;
     @JsonProperty(value = "full_price")
     private Integer fullPrice;
-//    private List<OrderItem> items;
+
 
     public Order(Integer id, Integer orderId, String userUsername, LocalDate orderDate, String address, OrderStatus status, Integer fullPrice) {
         this.id = id;
@@ -28,7 +28,7 @@ public class Order {
         this.address = address;
         this.status = status;
         this.fullPrice = fullPrice;
-//        this.items = items;
+
     }
 
     public Order() {
