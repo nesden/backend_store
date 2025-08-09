@@ -12,8 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import java.sql.Connection;
-import java.sql.SQLException;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +21,6 @@ import java.util.Map;
 public class ItemRepository {
     @Autowired
     private JdbcTemplate jdbcTemplate;
-    //    @Autowired
-//    private Order order;
     private static final String USERS_TABLE = "users";
     private static final String ITEMS_TABLE = "items";
     private static final String FAVORITE_TABLE = "favorite_to_users";
@@ -41,9 +38,7 @@ public class ItemRepository {
     }
 
     public List<Item> searchByName(String searchBar) {
-        //will happen when searching for an item
-//        if (searchBar.trim().isEmpty()){
-//        }
+
         System.out.println(searchBar);
         String sql = String.format("SELECT * FROM %s WHERE name LIKE ?", ITEMS_TABLE);
         return jdbcTemplate.query(sql, new ItemMapper(), "%" + searchBar + "%");
@@ -86,11 +81,14 @@ public class ItemRepository {
         Item item = jdbcTemplate.queryForObject(itemFinder, new ItemMapper(), itemId);
 
         System.out.println(item);
+        if (item.getAmount() <= 0) {
+            throw new RuntimeException("error Item is out of stock");
+        }
         lowerAmountHelper(itemId);
-        String sqlTestNew = String.format("SELECT COUNT(*) FROM %s WHERE user_username = ? AND order_status = 'TEMP' ", ORDER_TABLE);
-        Integer count = jdbcTemplate.queryForObject(sqlTestNew, Integer.class, username);// checks if theres an open order already
+        String sqlOpenTemp = String.format("SELECT COUNT(*) FROM %s WHERE user_username = ? AND order_status = 'TEMP' ", ORDER_TABLE);//sqlOpenTemp
+        Integer count = jdbcTemplate.queryForObject(sqlOpenTemp, Integer.class, username);// checks if theres an open order already
 
-        int itemPrice = item.getPrice();
+        Double itemPrice = item.getPrice();
         if (count < 1) {// there isnt an open order
             Integer newOrderId = lastOrderByUserHelper(username);
             String sql = String.format("INSERT INTO %s (order_id,user_username,order_date,order_shipping_address,order_status,full_price)" +
@@ -134,7 +132,7 @@ public class ItemRepository {
                     """, ORDER_ITEMS_TABLE, ORDER_TABLE);
 
             jdbcTemplate.update(orderItems, username, itemId);
-            int fullCartPrice = calculatePrice(username, orderId);
+            Double fullCartPrice = calculatePrice(username, orderId);
 
             String fullPriceUpdate = String.format("UPDATE %s SET full_price = ? WHERE id = ?", ORDER_TABLE);
             jdbcTemplate.update(fullPriceUpdate, fullCartPrice, orderId);
@@ -152,14 +150,14 @@ public class ItemRepository {
             jdbcTemplate.update(orderItems, orderId, itemId, itemPrice);
             String retSql = String.format("SELECT * FROM %s WHERE order_id = ?", ORDER_ITEMS_TABLE);
             List<OrderItem> ret = jdbcTemplate.query(retSql, new OrderItemsMapper(), orderId);
-            int fullCartPrice = calculatePrice(username, orderId);
+            Double fullCartPrice = calculatePrice(username, orderId);
             String fullPriceUpdate = String.format("UPDATE %s SET full_price = ? WHERE id = ? ", ORDER_TABLE);
             jdbcTemplate.update(fullPriceUpdate, fullCartPrice, orderId);
             return ret;
         }
     }
 
-    public int calculatePrice(String username, Integer orderId) {
+    public Double calculatePrice(String username, Integer orderId) {
 
         String sql = String.format("""
                     SELECT SUM(oi.price * oi.amount)
@@ -168,9 +166,8 @@ public class ItemRepository {
                     WHERE o.user_username = ? AND o.id = ?
                 """, ORDER_ITEMS_TABLE, ORDER_TABLE);
 
-//        String sql = String.format("SELECT SUM(oi.price * oi.amount) FROM %s oi JOIN %s o ON oi.order_id = o.id WHERE o.user_username = ?", ORDER_ITEMS_TABLE, ORDER_TABLE);
-        Integer totalPrice = jdbcTemplate.queryForObject(sql, Integer.class, username, orderId);
-        totalPrice = totalPrice != null ? totalPrice : 0;
+        Double totalPrice = jdbcTemplate.queryForObject(sql, Double.class, username, orderId);
+        totalPrice = totalPrice != null ? totalPrice : 0.0;
         return totalPrice;
     }
 
@@ -194,7 +191,7 @@ public class ItemRepository {
         raiseAmountHelper(itemId);//removing from cart will raise the amount in the shop
         String sqlIdFinder = String.format("SELECT id FROM %s WHERE user_username=? AND order_status = 'TEMP' ", ORDER_TABLE);
         int id = jdbcTemplate.queryForObject(sqlIdFinder, Integer.class, username);
-        int price = calculatePrice(username, id);
+        Double price = calculatePrice(username, id);
         String sqlDelete = String.format("""
                     DELETE FROM %s
                     WHERE item_id = ?
@@ -259,7 +256,7 @@ public class ItemRepository {
         }
     }
 
-//    public List<OrderItem> getItemsForOrder(int orderId) {
+
 public List<Map<String, Object>> getItemsForOrder(int orderId) {
         String sql = String.format("SELECT i.id, i.name, i.image, oi.amount, oi.price" +
                 " FROM %s oi" +
@@ -267,31 +264,23 @@ public List<Map<String, Object>> getItemsForOrder(int orderId) {
                 " WHERE oi.order_id = ?" , ORDER_ITEMS_TABLE,ITEMS_TABLE);
         return jdbcTemplate.queryForList(sql, orderId);
     }
-//        String sql = String.format("SELECT * FROM %s WHERE order_id = ?", ORDER_ITEMS_TABLE);
-//        return jdbcTemplate.query(sql, new OrderItemsMapper(), orderId);
 
-
-
-    public void raiseAmountHelper(int itemId) {// in shop
-        //will happen everytime the remove from cart will happen this will raise the amount in the shop not in the order
-        String sql = String.format("UPDATE %s SET amount = amount+1 WHERE id = ?", ITEMS_TABLE);
-        jdbcTemplate.update(sql, itemId);
+    public void raiseAmountHelper(int itemId) {
+        // added this in case someone deletes their account makes it easier to restore the items from their temp order to the stock
+        raiseAmountHelper(itemId, 1);
     }
+
+    public void raiseAmountHelper(int itemId, int amount) {
+        String sql = String.format("UPDATE %s SET amount = amount + ? WHERE id = ?", ITEMS_TABLE);
+        jdbcTemplate.update(sql, amount, itemId);
+    }
+
 
     public void lowerAmountHelper(int itemId) {//in shop
-        //will happen everytime the remove from cart will happen
-        String sql = String.format("UPDATE %s SET amount = amount-1 WHERE id = ?", ITEMS_TABLE);
-        jdbcTemplate.update(sql, itemId);
+        //will happen everytime the add to cart will happen
+        String sql = String.format("UPDATE %s SET amount = amount - 1 WHERE id = ?", ITEMS_TABLE);
+        jdbcTemplate.update(sql ,itemId);
     }
 
-//    public void printTablesHelper(String username) {
-//        String sql = String.format("""
-//                SELECT *
-//                FROM %s o
-//                JOIN %s oi ON o.id = oi.order_id
-//                WHERE o.user_username = ? AND o.order_status = 'TEMP'
-//                """, ORDER_TABLE, ORDER_ITEMS_TABLE);
-//        List<Map<String, Object>> results = jdbcTemplate.queryForList(sql, username);
-//        System.out.println(results);
-//    }
+
 }

@@ -4,10 +4,10 @@ public class Item {
     private Integer id;
     private String name;
     private String image;
-    private Integer price;
+    private Double price;
     private Integer amount;
 
-    public Item(Integer id, String name, String image, Integer price, Integer amount) {
+    public Item(Integer id, String name, String image, Double price, Integer amount) {
         this.id = id;
         this.name = name;
         this.image = image;
@@ -42,11 +42,11 @@ public class Item {
         this.image = image;
     }
 
-    public Integer getPrice() {
+    public Double getPrice() {
         return price;
     }
 
-    public void setPrice(Integer price) {
+    public void setPrice(Double price) {
         this.price = price;
     }
 

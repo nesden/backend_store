@@ -25,8 +25,7 @@ public class ItemService {
     }
 
     public List<Item> searchByName(String searchBar) {
-//        if (searchBar.trim().isEmpty())
-//            return
+
         return itemRepository.searchByName(searchBar.trim());
     }
 

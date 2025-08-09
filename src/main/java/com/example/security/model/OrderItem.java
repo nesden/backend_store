@@ -9,9 +9,9 @@ public class OrderItem {
     @JsonProperty(value = "item_id")
     private Integer itemId;
     private Integer amount;
-    private Integer price;
+    private Double price;
 
-    public OrderItem(Integer id, Integer orderId, Integer itemId, Integer amount, Integer price) {
+    public OrderItem(Integer id, Integer orderId, Integer itemId, Integer amount, Double price) {
         this.id = id;
         this.orderId = orderId;
         this.itemId = itemId;
@@ -54,11 +54,11 @@ public class OrderItem {
         this.amount = amount;
     }
 
-    public Integer getPrice() {
+    public Double getPrice() {
         return price;
     }
 
-    public void setPrice(Integer price) {
+    public void setPrice(Double price) {
         this.price = price;
     }
 }

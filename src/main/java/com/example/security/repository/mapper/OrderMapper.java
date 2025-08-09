@@ -19,21 +19,8 @@ public class OrderMapper implements RowMapper<Order> {
         order.setOrderDate(rs.getDate("order_date").toLocalDate());
         order.setAddress(rs.getString("order_shipping_address"));
         order.setStatus(OrderStatus.valueOf(rs.getString("order_status")));
-        order.setFullPrice(rs.getInt("full_price"));
+        order.setFullPrice(rs.getDouble("full_price"));
         return order;
     }
 }
 
-//  private Integer id;
-//    @JsonProperty(value = "order_id")
-//    private Integer orderId;
-//    @JsonProperty(value = "user_username")
-//    private String userUsername;
-//    @JsonProperty(value = "order_date")
-//    private LocalDate orderDate;
-//    @JsonProperty(value = "order_shipping_address")
-//    private String address;
-//    private OrderStatus status;
-//    @JsonProperty(value = "full_price")
-//    private Integer fullPrice;
-//    private List<OrderItem> items;

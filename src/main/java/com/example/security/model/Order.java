@@ -17,10 +17,10 @@ public class Order {
     private String address;
     private OrderStatus status;
     @JsonProperty(value = "full_price")
-    private Integer fullPrice;
+    private Double fullPrice;
 
 
-    public Order(Integer id, Integer orderId, String userUsername, LocalDate orderDate, String address, OrderStatus status, Integer fullPrice) {
+    public Order(Integer id, Integer orderId, String userUsername, LocalDate orderDate, String address, OrderStatus status, Double fullPrice) {
         this.id = id;
         this.orderId = orderId;
         this.userUsername = userUsername;
@@ -82,11 +82,11 @@ public class Order {
         this.status = status;
     }
 
-    public Integer getFullPrice() {
+    public Double getFullPrice() {
         return fullPrice;
     }
 
-    public void setFullPrice(Integer fullPrice) {
+    public void setFullPrice(Double fullPrice) {
         this.fullPrice = fullPrice;
     }
 

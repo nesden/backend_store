@@ -15,7 +15,7 @@ public class OrderItemsMapper implements RowMapper<OrderItem> {
         item.setOrderId(rs.getInt("order_id"));
         item.setItemId(rs.getInt("item_id"));
         item.setAmount(rs.getInt("amount"));
-        item.setPrice(rs.getInt("price"));
+        item.setPrice(rs.getDouble("price"));
         return item;
     }
 

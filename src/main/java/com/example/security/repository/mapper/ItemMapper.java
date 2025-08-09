@@ -13,7 +13,7 @@ public class ItemMapper implements RowMapper<Item> {
         item.setId(rs.getInt("id"));
         item.setName(rs.getString("name"));
         item.setImage(rs.getString("image"));
-        item.setPrice(rs.getInt("price"));
+        item.setPrice(rs.getDouble("price"));
         item.setAmount(rs.getInt("amount"));
         return item;
     }
